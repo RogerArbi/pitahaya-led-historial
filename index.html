@@ -69,7 +69,7 @@ html, body { margin: 0; background: #f4f6f7; }
     </div>
     <div class="pg-reloj" id="reloj">cargando…</div>
   </header>
-  <div class="pg-aviso"><b>Preliminar.</b> El sistema sigue en validación: el conteo de noches es preliminar y puede cambiar. Los datos son los que midió el propio sistema.<br>
+  <div class="pg-aviso"><b>En validación.</b> El sistema sigue en validación en el campo. Las noches se cuentan desde la noche del 01-dic-2026 con una regla fija, explicada al final de la página. Los datos son los que midió el propio sistema.<br>
     <span id="aviso-fecha"><b>No es en tiempo real.</b> Esta página se actualiza una vez al día.</span></div>
   <div class="pg-error" id="error"></div>
   <noscript><div class="pg-error">Esta página necesita JavaScript para mostrar los datos.</div></noscript>
@@ -92,11 +92,13 @@ html, body { margin: 0; background: #f4f6f7; }
     <p class="pg-texto"><b>Qué es.</b> Un sistema que cada tarde decide, con lo que midió ese día, el cronograma de luz LED de la noche para un grupo de plantas de pitahaya (locación 4); lo envía a un controlador y comprueba que se cumplió.</p>
     <p class="pg-texto"><b>De dónde salen los datos.</b> Un nodo sensor mide cada ~3 minutos el PPFD, la iluminancia, la temperatura y la humedad, y los envía por radio a un gateway, que los sube a una plataforma en la nube. Esa plataforma guarda solo 30 días; por eso los datos se respaldan aparte y esta página se arma sola con ese respaldo y con el registro del lazo: el programa que publica el cronograma de cada noche y verifica el acuse del controlador. Por eso no es una vista en tiempo real: se actualiza una vez al día y el aviso de arriba dice hasta cuándo llegan las mediciones. El acuse y la luz de cada noche aparecen cuando llega el respaldo de la telemetría; mientras tanto la noche figura como «falta el respaldo de la telemetría».</p>
     <p class="pg-texto"><b>La tabla de noches.</b> Publicación: hora en que el lazo publicó el cronograma. Verificaciones: revisiones del lazo, a las 19:50 y a las 21:00, de que el controlador acusó la trama de esa noche. Acuse: primer reporte del controlador con la versión de esa noche. Luz encendida: primera lectura del sensor por encima de 10 lx entre las 20:00 y las 05:00. Luz apagada: primera lectura sin luz después del último tramo con luz. Horas con luz: suma de los tramos; un corte es un hueco sin luz entre dos tramos. «A tiempo» = encendida entre 22:00 y 22:10 y apagada entre 02:00 y 02:10, la referencia del cronograma C-I.</p>
-    <p class="pg-texto">Si el sensor no reportó por más de 10 minutos justo en un cambio, la hora se da como un rango («entre … y …»); la noche cuenta como correcta si hubo acuse y ese rango incluye la hora programada. «Protección»: el controlador no recibió una trama para esa noche y dejó todo apagado, como debe hacer sin una trama válida (falla segura); cuenta como correcta si el sensor no vio luz. La tabla empieza la noche en que las luminarias quedaron montadas en el sitio.</p>
+    <p class="pg-texto"><b>Cómo se cuentan las noches (regla de conteo v1).</b> Cuentan las noches desde la del 01-dic-2026; lo anterior fue la puesta en marcha y no entra. La pregunta de cada noche es si la luz hizo lo que decía la orden. <b>Cumplida:</b> la orden se publicó, el controlador la acusó y la luz se encendió y se apagó a tiempo. <b>Cumplida, con la hora acotada:</b> lo mismo, pero el sensor no reportó justo en un cambio y la hora queda entre dos lecturas. <b>Saltada:</b> no hubo energía en el campo, un tercero dejó sin energía o dañó un nodo, hubo un mantenimiento anotado antes, o el sistema se protegió porque faltaron datos por una causa de fuera (el sensor sin energía, tapado o caído); no suma ni resta. <b>Falla del sistema:</b> había energía y datos y la luz no hizo lo que decía la orden, o faltaron datos por una falla del firmware o del software; cuenta en contra. <b>Por clasificar:</b> una protección o una noche sin datos cuya causa todavía no se anotó en el registro del lazo; no entra a la ejecución hasta que se anote.</p>
+    <p class="pg-texto"><b>Los dos números, siempre juntos.</b> Ejecución = cumplidas ÷ (cumplidas + fallas); el «al menos» es la cota inferior unilateral de Clopper–Pearson al 95 %, redondeada hacia abajo (meta: 95 %). Continuidad del tratamiento = noches con luz según la orden ÷ todas las noches desde el 01-dic-2026; ahí se ven las saltadas.</p>
+    <p class="pg-texto">Si el sensor no reportó por más de 10 minutos justo en un cambio, la hora se da como un rango («entre … y …»); la noche es cumplida, con la hora acotada, si hubo acuse y ese rango incluye la hora programada. «Protección»: el controlador no recibió una trama para esa noche y dejó todo apagado, como debe hacer sin una trama válida (falla segura); es saltada o falla según la causa por la que faltó la trama. La tabla empieza la noche del 01-dic-2026.</p>
     <p class="pg-texto"><b>Los gráficos.</b> Cada punto es el promedio de las lecturas válidas de 15 minutos. Empiezan el primer día completo del sensor en el sitio. Un −1 es un error de lectura, no un dato: no entra a ningún gráfico y queda en la lista de lecturas con error. En los tramos excluidos (pruebas, mantenimiento, cortes de energía o de conexión, sensor fuera de su lugar) no se muestran las mediciones de luz y ambiente: aparecen como una franja gris. Las etiquetas dicen (medido) cuando el valor sale de un sensor y (cálculo) cuando sale de una cuenta hecha con lo medido.</p>
     <p class="pg-texto"><b>Lo que esta página no muestra.</b> No dice dónde está el cultivo ni muestra identificadores de los equipos o credenciales. Las horas son locales (UTC−5).</p>
   </section>
-  <div class="pg-pie" id="pie">Página armada automáticamente · preliminar</div>
+  <div class="pg-pie" id="pie">Página armada automáticamente</div>
 </div>
 <!--DATOS_INLINE-->
 <script>
@@ -122,6 +124,16 @@ html, body { margin: 0; background: #f4f6f7; }
   };
   var NODO = { sens_ppfd: ['sensor', 'PPFD'], sens_lux: ['sensor', 'iluminancia'], sens_temp: ['sensor', 'temperatura'], sens_hr: ['sensor', 'humedad'],
     sens_bat: ['sensor', 'batería'], ctrl_bat: ['controlador', 'batería'], gw_bat: ['gateway', 'batería'] };
+  var CLASE = {
+    cumplida: ['bien', 'cumplida'],
+    cumplida_acotada: ['bien', 'cumplida, con la hora acotada'],
+    saltada: ['gris', 'saltada'],
+    falla: ['mal', 'falla del sistema'],
+    por_clasificar: ['aviso', 'por clasificar'],
+    pendiente: ['gris', 'pendiente'],
+    puesta_en_marcha: ['gris', 'puesta en marcha (no cuenta)']
+  };
+  var CAUSA_SALTO = { terceros: 'incidente de terceros', mantenimiento: 'mantenimiento anotado antes', causa_externa: 'protección por causa externa' };
   var CAUSA = { datos_insuficientes: 'faltaron datos del sensor ese día', pausa: 'el lazo estaba en pausa', otro: 'otra causa' };
   var D = null, series = {}, periodoDias = 30;
 
@@ -258,18 +270,28 @@ html, body { margin: 0; background: #f4f6f7; }
 
   /* ---- resumen ---- */
   function pintarResumen() {
-    var c = D.indice.conteo, desde = fecha(diaMs(D.indice.desde_montaje));
+    var c = D.indice.conteo, ex = c.ejecucion, co = c.continuidad, desde = fecha(diaMs(D.indice.desde_conteo));
     function caja(n, txt) { return '<div><div class="pg-grande">' + n + '</div><p class="pg-nota">' + esc(txt) + '</p></div>'; }
-    el('resumen').innerHTML = '<h2>Resumen · conteo preliminar</h2><div class="pg-grid3">' +
-      caja(c.bien + ' <small>de ' + c.noches + '</small>', 'noches en que el sistema hizo lo que debía, desde el ' + desde + ' (conteo preliminar)') +
-      caja(c.a_tiempo, 'a tiempo: acuse, luz encendida entre 22:00 y 22:10 y apagada entre 02:00 y 02:10') +
-      caja(c.proteccion, 'protección: sin trama, el controlador dejó todo apagado (falla segura)') +
-      caja(c.faltan_lecturas, 'a tiempo, pero el sensor no reportó justo en un cambio') +
-      caja(c.fallas, 'fallas') + '</div>' +
-      '<p class="pg-nota">Conteo preliminar: la regla para contar las noches todavía no está fijada y estas cifras pueden cambiar. ' +
-      'Se cuentan las noches desde el montaje de las luminarias en el sitio (' + desde + ').' +
-      (c.pendientes ? ' Hay ' + c.pendientes + (c.pendientes > 1 ? ' noches' : ' noche') + ' sin juzgar porque falta el respaldo de su telemetría.' : '') +
-      (c.sin_datos ? ' Hay ' + c.sin_datos + (c.sin_datos > 1 ? ' noches' : ' noche') + ' sin lecturas ni acuse, fuera del conteo.' : '') + '</p>';
+    var raras = D.noches.noches.filter(function (n) { return n.clase === 'saltada' || n.clase === 'falla' || n.clase === 'por_clasificar'; });
+    var lista = raras.map(function (n) {
+      var e = ESTADO[n.estado] || ['gris', n.estado], k = CLASE[n.clase];
+      var causa = n.clase === 'saltada' ? (CAUSA_SALTO[n.causa_salto] || 'causa anotada') : e[1];
+      var evid = n.clase === 'saltada' ? 'anotación del registro del lazo' : (n.clase === 'falla' ? 'lecturas del sensor y registro del lazo' : 'falta anotar la causa en el registro del lazo');
+      return '<li>' + esc(fecha(diaMs(n.noche))) + ': ' + chip(k[0], k[1]) + ' ' + esc(causa + ' · evidencia: ' + evid) + '</li>';
+    }).join('');
+    el('resumen').innerHTML = '<h2>Resumen · regla de conteo v' + esc(D.indice.regla_conteo_v) + ', desde el ' + esc(desde) + '</h2><div class="pg-grid3">' +
+      caja(ex.k + ' <small>de ' + ex.n + '</small>', 'ejecución: noches cumplidas, de las que cuentan (cumplidas + fallas)') +
+      caja('<small>al menos</small> ' + num(ex.cota_pct, 1) + ' %', 'ejecución, cota inferior unilateral de Clopper–Pearson al ' + ex.confianza_pct + ' % (meta: ' + ex.meta_pct + ' %)') +
+      caja(co.k + ' <small>de ' + co.n + '</small>', 'continuidad del tratamiento: noches con luz según la orden, de todas las noches') +
+      caja(c.cumplidas, 'cumplidas' + (c.acotadas ? ', ' + c.acotadas + ' de ellas' + ' con la hora acotada' : '')) +
+      caja(c.saltadas, 'saltadas: no suman ni restan') +
+      caja(c.fallas, 'fallas del sistema: cuentan en contra') + '</div>' +
+      (raras.length ? '<p class="pg-nota"><b>Noches saltadas, con falla o por clasificar:</b></p><ul class="pg-nota">' + lista + '</ul>'
+        : '<p class="pg-nota"><b>Noches saltadas, con falla o por clasificar:</b> ninguna.</p>') +
+      '<p class="pg-nota">Cuentan las noches desde el ' + esc(desde) + '; lo anterior fue la puesta en marcha y no entra. ' +
+      'Una noche saltada no suma ni resta; una falla cuenta en contra y no reinicia el conteo.' +
+      (c.por_clasificar ? ' Hay ' + c.por_clasificar + (c.por_clasificar > 1 ? ' noches' : ' noche') + ' por clasificar: no entran a la ejecución hasta que se anote su causa.' : '') +
+      (c.pendientes ? ' Hay ' + c.pendientes + (c.pendientes > 1 ? ' noches' : ' noche') + ' sin juzgar porque falta el respaldo de su telemetría.' : '') + '</p>';
   }
 
   /* ---- noches ---- */
@@ -281,7 +303,8 @@ html, body { margin: 0; background: #f4f6f7; }
   function rango(a, b) { return 'entre ' + horaSeg(a) + ' y ' + horaSeg(b); }
   function horaVer(v, dia) { return hora(v.ms) + (medianoche(v.ms) > dia ? ' (+1 d)' : ''); }
   function filaNoche(n) {
-    var dia = diaMs(n.noche), e = ESTADO[n.estado] || ['gris', n.estado], txt = e[1];
+    var dia = diaMs(n.noche), e = ESTADO[n.estado] || ['gris', n.estado], txt = e[1], k = CLASE[n.clase] || ['gris', n.clase || '—'];
+    var ktxt = k[1] + (n.clase === 'saltada' ? ' · ' + (CAUSA_SALTO[n.causa_salto] || 'causa anotada') : '');
     if (n.estado === 'a_tiempo' && n.cortes) { txt += ' · ' + n.cortes + (n.cortes > 1 ? ' cortes' : ' corte'); }
     if (n.estado === 'a_tiempo_faltan_lecturas') { txt += (n.donde || 'cambio'); }
     var pubs = n.pub || [], p = null, finNoche = dia + DIA + 5 * H;
@@ -320,19 +343,20 @@ html, body { margin: 0; background: #f4f6f7; }
     }
     if (n.anotacion) { det.push('<b>Anotación del registro:</b> ' + esc(n.anotacion.replace(/_/g, ' '))); }
     det.push('<b>Lecturas del sensor de 20:00 a 05:00:</b> ' + n.lecturas + (n.fw_gw ? ' · <b>firmware del gateway:</b> ' + esc(n.fw_gw) : ''));
-    return '<tr class="fila"><td><span class="pg-mas">▸</span>' + esc(fecha(dia)) + '</td><td>' + chip(e[0], txt) + '</td><td>' + pub + '</td><td>' + ver + '</td><td>' +
+    return '<tr class="fila"><td><span class="pg-mas">▸</span>' + esc(fecha(dia)) + '</td><td>' + chip(k[0], ktxt) +
+      (n.clase === 'pendiente' ? '' : '<br><span class="pg-nota">' + esc(txt) + '</span>') + '</td><td>' + pub + '</td><td>' + ver + '</td><td>' +
       (n.acuse_ms !== undefined ? esc(horaSeg(n.acuse_ms) + (n.acuse_v ? ' · V' + n.acuse_v : '')) : '—') + '</td><td>' + esc(on) + '</td><td>' + esc(off) +
       '</td><td class="n">' + (n.on_ms !== undefined ? num(n.horas_luz, 1) : '—') + '</td></tr>' +
       '<tr class="det" hidden><td colspan="8">' + det.join('<br>') + '</td></tr>';
   }
   function pintarNoches() {
-    var todas = D.noches.noches.slice().reverse(), desde = D.indice.desde_montaje;
+    var todas = D.noches.noches.slice().reverse(), desde = D.indice.desde_conteo;
     var enSitio = todas.filter(function (n) { return n.noche >= desde; }), previas = todas.filter(function (n) { return n.noche < desde; });
-    var cab = '<div class="pg-rollo"><table class="pg-tabla"><tr><th>Noche</th><th>Estado</th><th>Publicación</th><th>Verificaciones</th><th>Acuse</th><th>Luz encendida</th><th>Luz apagada</th>' +
+    var cab = '<div class="pg-rollo"><table class="pg-tabla"><tr><th>Noche</th><th>Clase · lo que pasó</th><th>Publicación</th><th>Verificaciones</th><th>Acuse</th><th>Luz encendida</th><th>Luz apagada</th>' +
       '<th class="n">Horas con luz</th></tr>';
-    el('noches').innerHTML = '<h2>Noches desde el montaje de las luminarias · la más reciente arriba</h2>' +
+    el('noches').innerHTML = '<h2>Noches desde el ' + esc(fecha(diaMs(desde))) + ' · la más reciente arriba</h2>' +
       (enSitio.length ? cab + enSitio.map(filaNoche).join('') + '</table></div>' : '<p class="pg-nota">Todavía no hay noches.</p>') +
-      (previas.length ? '<details><summary>Noches anteriores al montaje (' + previas.length + '): pruebas antes de instalar las luminarias en el sitio, no se juzgan</summary>' +
+      (previas.length ? '<details><summary>Puesta en marcha, no cuenta (' + previas.length + (previas.length > 1 ? ' noches' : ' noche') + ', antes del ' + esc(fecha(diaMs(desde))) + ')</summary>' +
         cab + previas.map(filaNoche).join('') + '</table></div></details>' : '') +
       '<p class="pg-nota">Toca una noche para ver qué se publicó y con qué datos decidió el motor de reglas. Publicación y verificaciones: registro del lazo. ' +
       'Acuse y luz: telemetría (medido). Las horas son locales (UTC−5).</p>';
@@ -463,7 +487,7 @@ html, body { margin: 0; background: #f4f6f7; }
     el('aviso-fecha').innerHTML = '<b>No es en tiempo real.</b> Esta página se actualiza una vez al día. ' +
       (I.datos_hasta_ms ? 'Mediciones (telemetría) hasta el <b style="white-space:nowrap">' + esc(fecha(I.datos_hasta_ms) + ' ' + hora(I.datos_hasta_ms)) + '</b>' + hace(I.datos_hasta_ms) + '.'
         : 'Todavía no hay mediciones respaldadas.');
-    el('pie').textContent = 'Página armada automáticamente · versión ' + I.version_script + ' · conteo preliminar';
+    el('pie').textContent = 'Página armada automáticamente · versión ' + I.version_script + ' · regla de conteo v' + I.regla_conteo_v;
     pintarResumen(); pintarNoches(); pintarTmax(); pintarSeries(); pintarAlertas(); pintarExclusiones();
   }
 
